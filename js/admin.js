@@ -666,21 +666,21 @@ function escAttr(str) {
 // ── Site Settings Dialog ─────────────────────────────────────────
 
 async function openSiteSettings() {
-  const settings = await getSettings().catch(() => ({ heroTitle: '遊戲日誌', heroSubtitle: '記錄每一個值得留念的故事瞬間' }));
+  const settings = await getSettings().catch(() => ({ heroTitle: '記錄每一個值得留念的瞬間', heroSince: 'since 2021' }));
 
   const overlay = document.createElement('div');
   overlay.className = 'dialog-overlay';
   overlay.innerHTML = `
     <div class="dialog-box" style="max-width:480px">
       <h4>⚙️ 網站設定</h4>
-      <p style="font-size:.82rem;color:var(--text-muted);margin:.4rem 0 1rem">設定首頁顯示的標題與副標題文字。</p>
+      <p style="font-size:.82rem;color:var(--text-muted);margin:.4rem 0 1rem">設定首頁顯示的標題與後方小字。</p>
       <div class="form-group">
         <label for="ss-title">首頁大標題</label>
-        <input type="text" id="ss-title" value="${escAttr(settings.heroTitle || '遊戲日誌')}">
+        <input type="text" id="ss-title" value="${escAttr(settings.heroTitle || '記錄每一個值得留念的瞬間')}">
       </div>
       <div class="form-group">
-        <label for="ss-subtitle">首頁副標題</label>
-        <input type="text" id="ss-subtitle" value="${escAttr(settings.heroSubtitle || '')}">
+        <label for="ss-since">標題後方小字</label>
+        <input type="text" id="ss-since" placeholder="例如：since 2021（留空則隱藏）" value="${escAttr(settings.heroSince ?? 'since 2021')}">
       </div>
       <div class="dialog-actions" style="margin-top:1.25rem">
         <button class="btn btn-secondary btn-sm" id="ss-cancel">取消</button>
@@ -697,8 +697,8 @@ async function openSiteSettings() {
     btn.disabled = true; btn.textContent = '儲存中…';
     try {
       const newSettings = {
-        heroTitle:    document.getElementById('ss-title').value.trim() || '遊戲日誌',
-        heroSubtitle: document.getElementById('ss-subtitle').value.trim()
+        heroTitle: document.getElementById('ss-title').value.trim() || '記錄每一個值得留念的瞬間',
+        heroSince: document.getElementById('ss-since').value.trim()
       };
       await saveSettings(newSettings);
       overlay.remove();

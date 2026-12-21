@@ -205,10 +205,11 @@ function generateId() {
 
 // ── Site Settings ─────────────────────────────────────────────
 
-const SETTINGS_CACHE = 'themisair_settings';
-const SETTINGS_DEFAULT = { heroTitle: '遊戲日誌', heroSubtitle: '記錄每一個值得留念的故事瞬間' };
+const SETTINGS_CACHE = 'themisair_settings_v2';
+const SETTINGS_DEFAULT = { heroTitle: '記錄每一個值得留念的瞬間', heroSince: 'since 2021' };
 
 async function getSettings() {
+  if (location.protocol === 'file:') return SETTINGS_DEFAULT;
   const cached = (() => { try { return JSON.parse(localStorage.getItem(SETTINGS_CACHE)); } catch { return null; } })();
   _refreshSettings().catch(() => {});
   return cached || _refreshSettings();
