@@ -351,7 +351,8 @@ body {
   box-shadow: var(--shadow-sm);
   text-decoration: none;
   color: inherit;
-  display: block;
+  display: flex;
+  flex-direction: column;
   position: relative;
   overflow: hidden;
 }
@@ -408,10 +409,33 @@ body {
   font-weight: 300;
 }
 
+.card-cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.card-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s var(--ease);
+}
+
+.article-card:hover .card-cover img {
+  transform: scale(1.03);
+}
+
 .card-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+  margin-top: auto;
 }
 
 /* ============================================================
@@ -1008,6 +1032,75 @@ body {
 .form-group textarea:focus {
   border-color: var(--gold);
   box-shadow: 0 0 0 3px rgba(184, 151, 100, 0.18);
+}
+
+/* Cover upload in admin editor */
+.cover-upload-box {
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem 1rem;
+  background: var(--surface-alt);
+  transition: var(--transition);
+}
+
+.cover-upload-box.dragover {
+  border-color: var(--gold);
+  background: var(--lavender-light);
+}
+
+.cover-preview-wrap {
+  position: relative;
+  width: 240px;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  margin-bottom: 0.75rem;
+  background: var(--surface);
+}
+
+.cover-preview-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cover-remove-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(59, 49, 40, 0.72);
+  color: #FFFDF9;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.cover-remove-btn:hover {
+  background: #DC2626;
+}
+
+.cover-controls {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cover-controls input[type="url"] {
+  flex: 1;
+  min-width: 200px;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.84rem;
 }
 
 /* Markdown editor + preview */

@@ -125,10 +125,14 @@ function createCard(article) {
     .map(t => `<span class="tag" data-char="${t}"># ${t}</span>`)
     .join('');
 
+  const bodyHtml = article.cover
+    ? `<div class="card-cover"><img src="${escAttr(article.cover)}" alt="${escAttr(article.title)}" loading="lazy"></div>`
+    : `<div class="card-summary">${escHtml(article.summary || '')}</div>`;
+
   a.innerHTML = `
     <div class="card-date">📅 ${formatDate(article.date)}</div>
     <div class="card-title">${escHtml(article.title)}</div>
-    <div class="card-summary">${escHtml(article.summary || '')}</div>
+    ${bodyHtml}
     <div class="card-tags">${tagsHtml}</div>
   `;
   return a;
@@ -140,4 +144,8 @@ function escHtml(str) {
   const d = document.createElement('div');
   d.textContent = str;
   return d.innerHTML;
+}
+
+function escAttr(str) {
+  return String(str || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }

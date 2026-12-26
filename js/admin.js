@@ -234,6 +234,7 @@ async function openEditor(id) {
   wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   initTagInput();
+  initCoverUpload();
 
   const contentArea  = document.getElementById('editor-content');
   const previewBox   = document.getElementById('preview-box');
@@ -280,6 +281,22 @@ function buildEditorHTML(article) {
               ${DEFAULT_TAGS.map(t =>
                 `<span class="tag-sugg" data-tag="${escAttr(t)}"># ${escHtml(t)}</span>`
               ).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="editor-cover">封面圖 <span style="font-weight:400;color:var(--text-muted);font-size:.82em">（選填，設定後首頁卡片將顯示封面圖取代內文預覽）</span></label>
+          <div class="cover-upload-box" id="cover-upload-box">
+            <div class="cover-preview-wrap" id="cover-preview-wrap" style="${article && article.cover ? '' : 'display:none'}">
+              <img id="cover-preview-img" src="${escAttr(article && article.cover ? article.cover : '')}" alt="封面預覽">
+              <button type="button" class="cover-remove-btn" id="btn-remove-cover" title="移除封面">✕</button>
+            </div>
+            <div class="cover-controls">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-cover">🖼️ 上傳封面圖</button>
+              <input type="file" id="cover-file-input" accept="image/*" style="display:none">
+              <input type="url" id="editor-cover" placeholder="或直接貼上封面圖片網址（支援拖曳圖片到此區塊）"
+                     value="${escAttr(article && article.cover ? article.cover : '')}">
             </div>
           </div>
         </div>
@@ -352,6 +369,7 @@ async function handleSave(e) {
     title,
     date:    document.getElementById('editor-date').value || new Date().toISOString().slice(0, 10),
     tags:    [...selectedTags],
+    cover:   document.getElementById('editor-cover')?.value.trim() || '',
     content: document.getElementById('editor-content').value,
   };
 
@@ -368,6 +386,82 @@ async function handleSave(e) {
     showToast('儲存失敗：' + (err.message || '請確認 GitHub Token 是否正確'), 'error', 6000);
     if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 儲存日誌'; }
   }
+}
+
+// ── Cover Upload ──────────────────────────────────────────────
+
+function initCoverUpload() {
+  const box        = document.getElementById('cover-upload-box');
+  const urlInput   = document.getElementById('editor-cover');
+  const fileInput  = document.getElementById('cover-file-input');
+  const uploadBtn  = document.getElementById('btn-upload-cover');
+  const previewWrap = document.getElementById('cover-preview-wrap');
+  const previewImg = document.getElementById('cover-preview-img');
+  const removeBtn  = document.getElementById('btn-remove-cover');
+  if (!box || !urlInput) return;
+
+  const updatePreview = (url) => {
+    const clean = (url || '').trim();
+    if (clean) {
+      previewImg.src = clean;
+      previewWrap.style.display = 'block';
+    } else {
+      previewImg.src = '';
+      previewWrap.style.display = 'none';
+    }
+  };
+
+  urlInput.addEventListener('input', () => updatePreview(urlInput.value));
+
+  removeBtn.addEventListener('click', () => {
+    urlInput.value = '';
+    fileInput.value = '';
+    updatePreview('');
+  });
+
+  uploadBtn.addEventListener('click', () => fileInput.click());
+
+  const handleCoverFile = async (file) => {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast('請選擇圖片檔案', 'error');
+      return;
+    }
+    if (!hasPAT()) {
+      showToast('請先設定 GitHub Token 才能上傳封面圖', 'error', 5000);
+      openTokenSettings();
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = '上傳中…';
+      try {
+        const url = await uploadImage(file.name, ev.target.result);
+        urlInput.value = url;
+        updatePreview(url);
+        showToast('封面圖已上傳 ✓', 'success');
+      } catch (err) {
+        showToast('封面圖上傳失敗：' + err.message, 'error', 6000);
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = '🖼️ 上傳封面圖';
+        fileInput.value = '';
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files?.[0]) handleCoverFile(fileInput.files[0]);
+  });
+
+  box.addEventListener('dragover', e => { e.preventDefault(); box.classList.add('dragover'); });
+  box.addEventListener('dragleave', () => box.classList.remove('dragover'));
+  box.addEventListener('drop', e => {
+    e.preventDefault();
+    box.classList.remove('dragover');
+    if (e.dataTransfer.files?.[0]) handleCoverFile(e.dataTransfer.files[0]);
+  });
 }
 
 // ── Tag Input ─────────────────────────────────────────────────
