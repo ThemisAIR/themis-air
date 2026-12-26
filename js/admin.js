@@ -7,6 +7,7 @@ const ADMIN_PASSWORD = 'admin123';
 let isLoggedIn  = false;
 let editingId   = null;
 let selectedTags = [];
+let coverPos    = { x: 50, y: 50, zoom: 1 };
 
 // ── Init ─────────────────────────────────────────────────────
 
@@ -227,6 +228,9 @@ async function openEditor(id) {
   const article = id ? await getArticleById(id) : null;
   if (id && !article) { showToast('找不到該篇日誌', 'error'); return; }
   if (article) selectedTags = [...(article.tags || [])];
+  coverPos = (article && article.coverPos)
+    ? { x: article.coverPos.x ?? 50, y: article.coverPos.y ?? 50, zoom: article.coverPos.zoom ?? 1 }
+    : { x: 50, y: 50, zoom: 1 };
 
   const wrap = document.getElementById('edit-panel-wrap');
   wrap.style.display = 'block';
@@ -288,9 +292,18 @@ function buildEditorHTML(article) {
         <div class="form-group">
           <label for="editor-cover">封面圖 <span style="font-weight:400;color:var(--text-muted);font-size:.82em">（選填，設定後首頁卡片將顯示封面圖取代內文預覽）</span></label>
           <div class="cover-upload-box" id="cover-upload-box">
-            <div class="cover-preview-wrap" id="cover-preview-wrap" style="${article && article.cover ? '' : 'display:none'}">
-              <img id="cover-preview-img" src="${escAttr(article && article.cover ? article.cover : '')}" alt="封面預覽">
-              <button type="button" class="cover-remove-btn" id="btn-remove-cover" title="移除封面">✕</button>
+            <div class="cover-editor-area" id="cover-preview-wrap" style="${article && article.cover ? '' : 'display:none'}">
+              <div class="cover-preview-wrap" id="cover-preview-frame">
+                <img id="cover-preview-img" src="${escAttr(article && article.cover ? article.cover : '')}" alt="封面預覽" draggable="false">
+                <span class="cover-drag-hint">✥ 拖曳圖片調整顯示範圍</span>
+                <button type="button" class="cover-remove-btn" id="btn-remove-cover" title="移除封面">✕</button>
+              </div>
+              <div class="cover-adjust-bar">
+                <label for="cover-zoom">縮放</label>
+                <input type="range" id="cover-zoom" min="1" max="2.5" step="0.05" value="${coverPos.zoom}">
+                <span class="cover-zoom-val" id="cover-zoom-val">${Math.round(coverPos.zoom * 100)}%</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-cover-pos" style="padding:.25rem .6rem;font-size:.76rem">↺ 重置</button>
+              </div>
             </div>
             <div class="cover-controls">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-upload-cover">🖼️ 上傳封面圖</button>
@@ -364,13 +377,15 @@ async function handleSave(e) {
   }
 
   const isNew = !editingId;
+  const coverUrl = document.getElementById('editor-cover')?.value.trim() || '';
   const article = {
-    id:      editingId || generateId(),
+    id:       editingId || generateId(),
     title,
-    date:    document.getElementById('editor-date').value || new Date().toISOString().slice(0, 10),
-    tags:    [...selectedTags],
-    cover:   document.getElementById('editor-cover')?.value.trim() || '',
-    content: document.getElementById('editor-content').value,
+    date:     document.getElementById('editor-date').value || new Date().toISOString().slice(0, 10),
+    tags:     [...selectedTags],
+    cover:    coverUrl,
+    coverPos: coverUrl ? { x: Math.round(coverPos.x * 10) / 10, y: Math.round(coverPos.y * 10) / 10, zoom: Math.round(coverPos.zoom * 100) / 100 } : null,
+    content:  document.getElementById('editor-content').value,
   };
 
   const saveBtn = document.getElementById('btn-save');
@@ -391,33 +406,95 @@ async function handleSave(e) {
 // ── Cover Upload ──────────────────────────────────────────────
 
 function initCoverUpload() {
-  const box        = document.getElementById('cover-upload-box');
-  const urlInput   = document.getElementById('editor-cover');
-  const fileInput  = document.getElementById('cover-file-input');
-  const uploadBtn  = document.getElementById('btn-upload-cover');
+  const box         = document.getElementById('cover-upload-box');
+  const urlInput    = document.getElementById('editor-cover');
+  const fileInput   = document.getElementById('cover-file-input');
+  const uploadBtn   = document.getElementById('btn-upload-cover');
   const previewWrap = document.getElementById('cover-preview-wrap');
-  const previewImg = document.getElementById('cover-preview-img');
-  const removeBtn  = document.getElementById('btn-remove-cover');
+  const previewFrame = document.getElementById('cover-preview-frame');
+  const previewImg  = document.getElementById('cover-preview-img');
+  const removeBtn   = document.getElementById('btn-remove-cover');
+  const zoomInput   = document.getElementById('cover-zoom');
+  const zoomVal     = document.getElementById('cover-zoom-val');
+  const resetBtn    = document.getElementById('btn-reset-cover-pos');
   if (!box || !urlInput) return;
 
-  const updatePreview = (url) => {
+  const applyCoverTransform = () => {
+    previewImg.style.objectPosition  = `${coverPos.x}% ${coverPos.y}%`;
+    previewImg.style.transformOrigin = `${coverPos.x}% ${coverPos.y}%`;
+    previewImg.style.transform       = `scale(${coverPos.zoom})`;
+    if (zoomInput) zoomInput.value   = coverPos.zoom;
+    if (zoomVal)   zoomVal.textContent = `${Math.round(coverPos.zoom * 100)}%`;
+  };
+
+  const resetPos = () => {
+    coverPos = { x: 50, y: 50, zoom: 1 };
+    applyCoverTransform();
+  };
+
+  const updatePreview = (url, shouldReset = false) => {
     const clean = (url || '').trim();
     if (clean) {
+      if (shouldReset) resetPos();
       previewImg.src = clean;
       previewWrap.style.display = 'block';
+      applyCoverTransform();
     } else {
       previewImg.src = '';
       previewWrap.style.display = 'none';
+      resetPos();
     }
   };
 
+  applyCoverTransform();
+
   urlInput.addEventListener('input', () => updatePreview(urlInput.value));
 
-  removeBtn.addEventListener('click', () => {
+  removeBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  removeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
     urlInput.value = '';
     fileInput.value = '';
     updatePreview('');
   });
+
+  zoomInput?.addEventListener('input', () => {
+    coverPos.zoom = parseFloat(zoomInput.value) || 1;
+    applyCoverTransform();
+  });
+
+  resetBtn?.addEventListener('click', resetPos);
+
+  // Drag to pan inside 16:9 frame
+  let dragging = false, startX = 0, startY = 0, origX = 50, origY = 50;
+  previewFrame?.addEventListener('pointerdown', e => {
+    if (e.target === removeBtn) return;
+    dragging = true;
+    startX = e.clientX;
+    startY = e.clientY;
+    origX = coverPos.x;
+    origY = coverPos.y;
+    previewFrame.classList.add('dragging');
+    previewFrame.setPointerCapture(e.pointerId);
+  });
+
+  previewFrame?.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const rect = previewFrame.getBoundingClientRect();
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    coverPos.x = Math.max(0, Math.min(100, origX - (dx / rect.width) * 100));
+    coverPos.y = Math.max(0, Math.min(100, origY - (dy / rect.height) * 100));
+    applyCoverTransform();
+  });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    previewFrame?.classList.remove('dragging');
+  };
+  previewFrame?.addEventListener('pointerup', endDrag);
+  previewFrame?.addEventListener('pointercancel', endDrag);
 
   uploadBtn.addEventListener('click', () => fileInput.click());
 
@@ -438,8 +515,8 @@ function initCoverUpload() {
       try {
         const url = await uploadImage(file.name, ev.target.result);
         urlInput.value = url;
-        updatePreview(url);
-        showToast('封面圖已上傳 ✓', 'success');
+        updatePreview(url, true);
+        showToast('封面圖已上傳 ✓ 可拖曳預覽圖調整範圍', 'success');
       } catch (err) {
         showToast('封面圖上傳失敗：' + err.message, 'error', 6000);
       } finally {

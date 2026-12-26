@@ -36,17 +36,24 @@ const _setCache = a  => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(a
 
 // ── Read Articles ──────────────────────────────────────────────
 
-// Public pages: 先回傳 cache，背景刷新
-async function getArticles() {
+// Public pages: 先回傳 cache，背景刷新並在有更新時通知重繪
+async function getArticles(onUpdate) {
   const cached = _getCache();
-  _refreshFromGH().catch(() => {});  // background refresh
-  if (cached && cached.length > 0) return cached;
-  return _refreshFromGH();
+  const refreshPromise = _refreshFromGH();
+  if (cached && cached.length > 0) {
+    refreshPromise.then(fresh => {
+      if (onUpdate && JSON.stringify(fresh) !== JSON.stringify(cached)) {
+        onUpdate(fresh);
+      }
+    }).catch(() => {});
+    return cached;
+  }
+  return refreshPromise;
 }
 
 async function _refreshFromGH() {
   const url = `${GH_RAW}/${GH_ARTICLES}?_=${Date.now()}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) {
     const c = _getCache();
     if (c) return c;

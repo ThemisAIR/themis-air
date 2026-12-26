@@ -14,7 +14,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   grid.innerHTML = '<div style="text-align:center;padding:3rem;color:var(--text-muted)">載入中…</div>';
 
   try {
-    allArticles = await getArticles();
+    allArticles = await getArticles(fresh => {
+      allArticles = fresh;
+      renderTagFilters();
+      renderArticles();
+    });
   } catch (e) {
     grid.innerHTML = `<div class="empty-state"><span class="empty-icon">⚠️</span>
       <h3>無法載入文章</h3><p>${e.message}</p></div>`;
@@ -46,10 +50,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function renderTagFilters() {
   const container = document.getElementById('tag-filters');
+  container.innerHTML = '';
   const usedTags = [...new Set(allArticles.flatMap(a => a.tags || []))];
 
   const allBtn = document.createElement('button');
-  allBtn.className = 'tag-btn all-btn active';
+  allBtn.className = 'tag-btn all-btn' + (currentTag === 'all' ? ' active' : '');
   allBtn.dataset.tag = 'all';
   allBtn.id = 'tag-all';
   allBtn.textContent = '全部';
@@ -58,7 +63,7 @@ function renderTagFilters() {
 
   usedTags.forEach(tag => {
     const btn = document.createElement('button');
-    btn.className = 'tag-btn';
+    btn.className = 'tag-btn' + (currentTag === tag ? ' active' : '');
     btn.dataset.tag = tag;
     btn.id = `tag-${tag}`;
     btn.textContent = `# ${tag}`;
@@ -125,9 +130,17 @@ function createCard(article) {
     .map(t => `<span class="tag" data-char="${t}"># ${t}</span>`)
     .join('');
 
-  const bodyHtml = article.cover
-    ? `<div class="card-cover"><img src="${escAttr(article.cover)}" alt="${escAttr(article.title)}" loading="lazy"></div>`
-    : `<div class="card-summary">${escHtml(article.summary || '')}</div>`;
+  let bodyHtml;
+  if (article.cover) {
+    const pos  = article.coverPos || {};
+    const x    = typeof pos.x === 'number' ? pos.x : 50;
+    const y    = typeof pos.y === 'number' ? pos.y : 50;
+    const zoom = typeof pos.zoom === 'number' ? pos.zoom : 1;
+    const imgStyle = `object-position:${x}% ${y}%;transform-origin:${x}% ${y}%;--cover-zoom:${zoom}`;
+    bodyHtml = `<div class="card-cover"><img src="${escAttr(article.cover)}" alt="${escAttr(article.title)}" style="${imgStyle}" loading="lazy"></div>`;
+  } else {
+    bodyHtml = `<div class="card-summary">${escHtml(article.summary || '')}</div>`;
+  }
 
   a.innerHTML = `
     <div class="card-date">📅 ${formatDate(article.date)}</div>
